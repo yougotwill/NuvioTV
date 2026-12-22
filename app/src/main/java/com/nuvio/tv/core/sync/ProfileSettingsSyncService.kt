@@ -160,7 +160,8 @@ private val credentialProfileSettingsKeys = mapOf(
         "real_debrid_api_key"
     ),
     "mdblist_settings" to setOf("mdblist_api_key"),
-    "animeskip_settings" to setOf("animeskip_client_id")
+    "animeskip_settings" to setOf("animeskip_client_id"),
+    "introdb_settings" to setOf("introdb_api_key")
 )
 
 internal fun shouldExcludePreferenceFromProfileSettingsSync(feature: String, keyName: String): Boolean {

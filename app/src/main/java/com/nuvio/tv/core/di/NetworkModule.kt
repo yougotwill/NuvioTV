@@ -436,6 +436,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @Named("introDbConfigured")
+    fun provideIntroDbConfigured(): Boolean = BuildConfig.INTRODB_API_URL.isNotEmpty()
+
+    @Provides
+    @Singleton
     @Named("aniSkip")
     fun provideAniSkipRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit =
         Retrofit.Builder()

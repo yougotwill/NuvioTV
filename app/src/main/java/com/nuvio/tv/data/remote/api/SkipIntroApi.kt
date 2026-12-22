@@ -20,7 +20,36 @@ interface IntroDbApi {
         @Query("episode") episode: Int? = null,
         @Query("is_movie") isMovie: Boolean? = null
     ): Response<IntroDbSegmentsResponse>
+
+    @POST("submit")
+    suspend fun submitSegments(
+        @Header("Authorization") authorization: String,
+        @Body request: SubmitIntroRequest
+    ): Response<Unit>
+
+    // Sends an empty payload purely to verify the key: the API answers 400 once auth passes.
+    @POST("submit")
+    suspend fun verifyApiKey(
+        @Header("Authorization") authorization: String,
+        @Body request: IntroDbEmptyRequest
+    ): Response<Unit>
 }
+
+@JsonClass(generateAdapter = true)
+data class SubmitIntroRequest(
+    @Json(name = "imdb_id") val imdbId: String,
+    @Json(name = "season") val season: Int,
+    @Json(name = "episode") val episode: Int,
+    @Json(name = "start_sec") val startSec: Double,
+    @Json(name = "end_sec") val endSec: Double,
+    @Json(name = "start_ms") val startMs: Long,
+    @Json(name = "end_ms") val endMs: Long,
+    @Json(name = "segment_type") val segmentType: String
+)
+
+// No properties: Moshi serializes this to {}, which the submit endpoint rejects with 400.
+@JsonClass(generateAdapter = true)
+class IntroDbEmptyRequest
 
 @JsonClass(generateAdapter = true)
 data class IntroDbSegmentsResponse(

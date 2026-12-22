@@ -1,19 +1,22 @@
 package com.nuvio.tv.data.repository
 
 import android.util.Log
-import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.AnimeSkipSettingsDataStore
+import com.nuvio.tv.data.local.IntroDbSettingsDataStore
 import com.nuvio.tv.data.remote.api.AniSkipApi
 import com.nuvio.tv.data.remote.api.AnimeSkipApi
 import com.nuvio.tv.data.remote.api.AnimeSkipRequest
 import com.nuvio.tv.data.remote.api.AnimeSkipEpisode
 import com.nuvio.tv.data.remote.api.AnimeSkipTimestamp
 import com.nuvio.tv.data.remote.api.IntroDbApi
+import com.nuvio.tv.data.remote.api.IntroDbEmptyRequest
 import com.nuvio.tv.data.remote.api.IntroDbSegment
 import com.nuvio.tv.data.remote.api.IntroDbSegmentsResponse
+import com.nuvio.tv.data.remote.api.SubmitIntroRequest
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
@@ -59,11 +62,12 @@ class SkipIntroRepository @Inject constructor(
     private val animeSkipApi: AnimeSkipApi,
     private val simklResolver: SimklIdResolver,
     private val animeSkipSettingsDataStore: AnimeSkipSettingsDataStore,
-    private val tmdbService: TmdbService
+    private val introDbSettingsDataStore: IntroDbSettingsDataStore,
+    private val tmdbService: TmdbService,
+    @Named("introDbConfigured") private val introDbConfigured: Boolean
 ) {
     private val cache = ConcurrentHashMap<String, List<SkipInterval>>()
     private val animeSkipShowIdCache = ConcurrentHashMap<String, String>()
-    private val introDbConfigured = BuildConfig.INTRODB_API_URL.isNotEmpty()
 
     suspend fun getMovieSkipIntervals(contentId: String?, videoId: String? = null): List<SkipInterval> {
         if (!introDbConfigured) return emptyList()
@@ -211,6 +215,70 @@ class SkipIntroRepository @Inject constructor(
 
         return@coroutineScope mergeByPriority(introDb, aniSkipDeferred.await(), animeSkipDeferred.await())
             .also { cache[cacheKey] = it }
+    }
+
+    /**
+     * Submits an intro/recap/outro segment to IntroDB for the given episode.
+     * Returns true when the API accepted the submission; false on any guard,
+     * rejection or error.
+     */
+    suspend fun submitIntro(
+        imdbId: String,
+        season: Int,
+        episode: Int,
+        startSec: Double,
+        endSec: Double,
+        segmentType: String
+    ): Boolean {
+        if (!introDbConfigured) return false
+        if (introDbSettingsDataStore.submitEnabled.firstOrNull() != true) return false
+        val apiKey = introDbSettingsDataStore.apiKey.firstOrNull()?.trim()
+        if (apiKey.isNullOrEmpty()) return false
+        return try {
+            val response = introDbApi.submitSegments(
+                authorization = "Bearer $apiKey",
+                request = SubmitIntroRequest(
+                    imdbId = imdbId,
+                    season = season,
+                    episode = episode,
+                    startSec = startSec,
+                    endSec = endSec,
+                    startMs = (startSec * 1000).toLong(),
+                    endMs = (endSec * 1000).toLong(),
+                    segmentType = segmentType
+                )
+            )
+            response.isSuccessful && (response.code() == 200 || response.code() == 201)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("SkipIntro", "IntroDB: submit failed for $imdbId S${season}E${episode}: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * Verifies an IntroDB API key by submitting an empty payload: a 400 means auth
+     * passed and only the payload was rejected, so the key itself is valid.
+     */
+    suspend fun verifyIntroDbApiKey(apiKey: String): Boolean {
+        return try {
+            val code = introDbApi.verifyApiKey("Bearer $apiKey", IntroDbEmptyRequest()).code()
+            code == 400 || code == 200 || code == 201
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("SkipIntro", "IntroDB: key verification failed: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * Drops the cached IMDB-keyed result so the next fetch re-queries the providers.
+     * The mal:/kitsu: variants may keep their cached value.
+     */
+    fun invalidateImdbEpisode(imdbId: String, season: Int, episode: Int) {
+        cache.remove("$imdbId:$season:$episode")
     }
 
     /**
