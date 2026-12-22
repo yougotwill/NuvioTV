@@ -77,6 +77,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -251,10 +252,12 @@ fun PlayerScreen(
     val sourceStreamsFocusRequester = remember { FocusRequester() }
     val skipIntroFocusRequester = remember { FocusRequester() }
     val streamInfoFocusRequester = remember { FocusRequester() }
+    val submitIntroFocusRequester = remember { FocusRequester() }
     val postPlayRecommendationFocusRequester = remember { FocusRequester() }
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
+    var restoreSubmitIntroFocus by remember { mutableStateOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
     val nextEpisodeFocusRequester = remember { FocusRequester() }
@@ -384,6 +387,12 @@ fun PlayerScreen(
                 viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
             }
             hideControlsAfterStreamInfo = false
+        } else if (uiState.showSubmitIntroDialog) {
+            viewModel.onEvent(PlayerEvent.OnDismissSubmitIntroDialog)
+            if (uiState.showControls) {
+                restoreSubmitIntroFocus = true
+                viewModel.onEvent(PlayerEvent.OnShowMoreDialog)
+            }
         } else if (uiState.showPauseOverlay) {
             viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
         } else if (uiState.showMoreDialog) {
@@ -589,7 +598,7 @@ fun PlayerScreen(
         uiState.showSubtitleTimingDialog,
         uiState.showAudioOverlay,
         uiState.showSubtitleOverlay,
-        (uiState.showSpeedDialog || uiState.showDiscTitlesDialog),
+        (uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog),
         shouldConfirmNextEpisodeOnEnd,
         postPlayRecommendationState.isVisible,
     ) {
@@ -600,7 +609,7 @@ fun PlayerScreen(
             !uiState.showAudioOverlay && !uiState.showSubtitleOverlay &&
             !uiState.showSubtitleStylePanel && !uiState.showSubtitleDelayOverlay &&
             !uiState.showSubtitleTimingDialog &&
-            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog)
+            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog)
         ) {
             // Wait for AnimatedVisibility animation to complete before focusing play/pause button
             kotlinx.coroutines.delay(250)
@@ -643,6 +652,13 @@ fun PlayerScreen(
             delay(250)
             runCatching { streamInfoFocusRequester.requestFocus() }
             restoreStreamInfoFocus = false
+        }
+    }
+    LaunchedEffect(uiState.showSubmitIntroDialog, uiState.showControls, uiState.showMoreDialog) {
+        if (!uiState.showSubmitIntroDialog && uiState.showControls && uiState.showMoreDialog && restoreSubmitIntroFocus) {
+            delay(250)
+            runCatching { submitIntroFocusRequester.requestFocus() }
+            restoreSubmitIntroFocus = false
         }
     }
     val moreDialogOpen by rememberUpdatedState(uiState.showMoreDialog)
@@ -728,7 +744,7 @@ fun PlayerScreen(
                         !uiState.showSubtitleOverlay &&
                         !uiState.showSubtitleStylePanel &&
                         !uiState.showSubtitleTimingDialog &&
-                        !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog)
+                        !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog)
                     ) {
                         viewModel.onEvent(PlayerEvent.OnShowAudioOverlay)
                     }
@@ -745,7 +761,7 @@ fun PlayerScreen(
                     !uiState.showSubtitleOverlay &&
                     !uiState.showSubtitleStylePanel &&
                     !uiState.showSubtitleTimingDialog &&
-                    !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog)
+                    !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog)
                 ) {
                     viewModel.onEvent(PlayerEvent.OnShowSubtitleOverlay)
                 }
@@ -866,7 +882,7 @@ fun PlayerScreen(
                 val panelOrDialogOpen = uiState.showEpisodesPanel || uiState.showSourcesPanel || uiState.showPartyPanel ||
                         uiState.showChaptersPanel ||
                         uiState.showAudioOverlay || uiState.showSubtitleOverlay ||
-                        uiState.showSubtitleStylePanel || (uiState.showSpeedDialog || uiState.showDiscTitlesDialog) ||
+                        uiState.showSubtitleStylePanel || (uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog) ||
                         uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog ||
                         uiState.showMoreDialog ||
                         shouldConfirmNextEpisodeOnEnd ||
@@ -1090,7 +1106,7 @@ fun PlayerScreen(
                 !uiState.showSubtitleStylePanel &&
                 !uiState.showSubtitleDelayOverlay &&
                 !uiState.showSubtitleTimingDialog &&
-                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog) &&
+                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog) &&
                 !uiState.showMoreDialog
         }
         val seekOverlayVisible = uiState.showSeekOverlay && !uiState.showControls && uiState.error == null &&
@@ -1108,7 +1124,7 @@ fun PlayerScreen(
             !uiState.showPartyPanel &&
             !uiState.showAudioOverlay &&
             !uiState.showSubtitleOverlay &&
-            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog) &&
+            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog) &&
             !postPlayRecommendationState.isVisible &&
             uiState.postPlayMode !is PostPlayMode.StillWatching
         val latestPlayerControlsVisible by rememberUpdatedState(playerControlsVisible)
@@ -1541,7 +1557,7 @@ fun PlayerScreen(
             !uiState.showAudioOverlay &&
             !uiState.showSubtitleOverlay &&
             !uiState.showSubtitleStylePanel &&
-            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog) &&
+            !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog) &&
             !uiState.showMoreDialog &&
             !uiState.showDisplayModeInfo &&
             !postPlayRecommendationState.isVisible
@@ -1587,6 +1603,7 @@ fun PlayerScreen(
                 playPauseFocusRequester = playPauseFocusRequester,
                 progressBarFocusRequester = progressBarFocusRequester,
                 streamInfoFocusRequester = streamInfoFocusRequester,
+                submitIntroFocusRequester = submitIntroFocusRequester,
                 reportCodeVisible = reportCodeVisible,
                 progressBarUpFocusRequester = when {
                     skipButtonActuallyVisible -> skipIntroFocusRequester
@@ -1746,7 +1763,7 @@ fun PlayerScreen(
                 !uiState.showAudioOverlay &&
                 !uiState.showSubtitleOverlay &&
                 !uiState.showSubtitleTimingDialog &&
-                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog),
+                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog),
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120)),
             modifier = Modifier
@@ -2134,7 +2151,7 @@ fun PlayerScreen(
                 !uiState.showSubtitleOverlay &&
                 !uiState.showSubtitleStylePanel &&
                 !uiState.showSubtitleDelayOverlay &&
-                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog) &&
+                !(uiState.showSpeedDialog || uiState.showDiscTitlesDialog || uiState.showSubmitIntroDialog) &&
                 !uiState.showMoreDialog,
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissSubtitleTimingDialog) },
             modifier = Modifier
@@ -2176,6 +2193,20 @@ fun PlayerScreen(
                 onSpeedSelected = { viewModel.onEvent(PlayerEvent.OnSetPlaybackSpeed(it)) },
                 onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
                 brightness = uiState.playerControlsBrightness
+            )
+        }
+
+        if (uiState.showSubmitIntroDialog && uiState.submitIntroContext != null) {
+            SubmitIntroDialog(
+                status = uiState.submitIntroStatus,
+                draft = uiState.submitIntroDraft,
+                onDraftChange = { viewModel.onEvent(PlayerEvent.OnUpdateSubmitIntroDraft(it)) },
+                currentPositionSec = { viewModel.playbackTimeline.value.currentPosition / 1000.0 },
+                brightness = uiState.playerControlsBrightness,
+                onSubmit = { segmentType, startSec, endSec ->
+                    viewModel.onEvent(PlayerEvent.OnSubmitIntroSegment(segmentType, startSec, endSec))
+                },
+                onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissSubmitIntroDialog) }
             )
         }
     }
@@ -2908,6 +2939,7 @@ private fun PlayerControlsOverlay(
     playPauseFocusRequester: FocusRequester,
     progressBarFocusRequester: FocusRequester,
     streamInfoFocusRequester: FocusRequester,
+    submitIntroFocusRequester: FocusRequester,
     progressBarUpFocusRequester: FocusRequester? = null,
     onPlayPause: () -> Unit,
     onPlayNextEpisode: () -> Unit,
@@ -3323,6 +3355,17 @@ private fun PlayerControlsOverlay(
                                     onClick = onReportPlaybackIssue,
                                     enabled = uiState.playbackIssueReportStatus != PlaybackIssueReportStatus.Sending &&
                                         uiState.playbackIssueReportStatus != PlaybackIssueReportStatus.Sent,
+                                    upFocusRequester = progressUpTarget,
+                                    onDownKey = onHideControls,
+                                    onFocused = onResetHideTimer
+                                )
+                            }
+                            if (uiState.submitIntroAvailable) {
+                                ControlButton(
+                                    icon = Icons.Rounded.Flag,
+                                    contentDescription = stringResource(R.string.cd_submit_intro),
+                                    onClick = { viewModel.onEvent(PlayerEvent.OnShowSubmitIntroDialog) },
+                                    focusRequester = submitIntroFocusRequester,
                                     upFocusRequester = progressUpTarget,
                                     onDownKey = onHideControls,
                                     onFocused = onResetHideTimer
@@ -4769,7 +4812,8 @@ internal fun DialogButton(
     onClick: () -> Unit,
     isPrimary: Boolean,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null
 ) {
     Button(
         onClick = onClick,
@@ -4794,12 +4838,22 @@ internal fun DialogButton(
         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
         scale = ButtonDefaults.scale(focusedScale = 1f)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            leadingIcon?.let {
+                Icon(
+                    imageVector = it,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (leadingIcon != null) Modifier.padding(start = NuvioTheme.spacing.xs) else Modifier
+            )
+        }
     }
 }
 
