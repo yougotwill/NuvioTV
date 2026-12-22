@@ -650,7 +650,69 @@ private fun PlayerRuntimeController.loadCloudLibraryResumeProgress(): WatchProgr
     )
 }
 
+internal fun PlayerRuntimeController.observeIntroDbSettings() {
+    scope.launch {
+        combine(
+            introDbSettingsDataStore.submitEnabled,
+            introDbSettingsDataStore.apiKey
+        ) { enabled, key -> enabled to key }
+            .collect { (enabled, key) ->
+                introDbSubmitEnabled = enabled
+                introDbApiKey = key
+                refreshSubmitIntroAvailability()
+            }
+    }
+}
+
+/**
+ * Re-derive the IntroDB submission context and trigger availability from the current
+ * item and settings. Uses the same imdbId resolution `fetchSkipIntervals` performs
+ * (videoId first segment, contentId, then the cached meta fallback).
+ */
+internal fun PlayerRuntimeController.refreshSubmitIntroAvailability(
+    season: Int? = currentSeason,
+    episode: Int? = currentEpisode
+) {
+    val type = contentType?.takeIf { it.equals("series", ignoreCase = true) }
+    val id = contentId?.takeIf { it.isNotBlank() }
+    val effectiveId = currentVideoId?.takeIf { it.isNotBlank() } ?: id
+    val metaImdbId = if (type != null && id != null && effectiveId != null) {
+        metaRepository.getCachedMeta(type, id)?.imdbId
+            ?: metaRepository.getCachedMeta(type, effectiveId.substringBefore(':'))?.imdbId
+    } else {
+        null
+    }
+    val imdbId = if (type != null && effectiveId != null) {
+        effectiveId.split(":").firstOrNull()?.takeIf { it.startsWith("tt") }
+            ?: id?.takeIf { it.startsWith("tt") }
+            ?: metaImdbId?.takeIf { it.startsWith("tt") }
+    } else {
+        null
+    }
+    val context = if (imdbId != null && season != null && episode != null) {
+        SubmitIntroContext(imdbId, season, episode)
+    } else {
+        null
+    }
+    _uiState.update { state ->
+        val available = submitIntroAvailable(
+            contentType = contentType,
+            season = season,
+            episode = episode,
+            submitEnabled = introDbSubmitEnabled,
+            apiKey = introDbApiKey,
+            context = context
+        )
+        if (state.submitIntroContext == context && state.submitIntroAvailable == available) {
+            state
+        } else {
+            state.copy(submitIntroContext = context, submitIntroAvailable = available)
+        }
+    }
+}
+
 internal fun PlayerRuntimeController.fetchSkipIntervals(id: String?, season: Int?, episode: Int?) {
+    refreshSubmitIntroAvailability(season, episode)
     if (!skipIntroEnabled) return
     if (id.isNullOrBlank()) return
 

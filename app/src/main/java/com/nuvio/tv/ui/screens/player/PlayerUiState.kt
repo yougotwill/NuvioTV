@@ -34,6 +34,30 @@ enum class PlaybackIssueReportStatus {
     Failed
 }
 
+enum class SubmitIntroStatus {
+    Idle,
+    Sending,
+    Failed
+}
+
+/** The series episode an IntroDB timestamp submission is about. */
+data class SubmitIntroContext(
+    val imdbId: String,
+    val season: Int,
+    val episode: Int
+)
+
+/**
+ * The submit-intro dialog's in-progress draft (segment type + raw time fields).
+ * Hoisted into the player's UI state so it survives close/cancel; reset only
+ * after a successful submit (mobile parity).
+ */
+data class SubmitIntroDraft(
+    val segmentType: String = "intro",
+    val startStr: String = "00:00",
+    val endStr: String = "00:00"
+)
+
 sealed interface PostPlayMode {
     val nextEpisode: NextEpisodeInfo
 
@@ -213,6 +237,12 @@ data class PlayerUiState(
     val activeSkipInterval: SkipInterval? = null,
     val activeSkipTargetsPostCredits: Boolean = false,
     val skipIntervalDismissed: Boolean = false,
+    // IntroDB timestamp submission (series only; rule lives in SubmitIntroRules.kt)
+    val showSubmitIntroDialog: Boolean = false,
+    val submitIntroStatus: SubmitIntroStatus = SubmitIntroStatus.Idle,
+    val submitIntroAvailable: Boolean = false,
+    val submitIntroContext: SubmitIntroContext? = null,
+    val submitIntroDraft: SubmitIntroDraft = SubmitIntroDraft(),
     // Next episode card
     val nextEpisode: NextEpisodeInfo? = null,
     val isNextEpisodeMetadataResolved: Boolean = false,
@@ -427,6 +457,14 @@ sealed class PlayerEvent {
     data object OnDismissPauseOverlay : PlayerEvent()
     data object OnSkipIntro : PlayerEvent()
     data object OnDismissSkipIntro : PlayerEvent()
+    data object OnShowSubmitIntroDialog : PlayerEvent()
+    data object OnDismissSubmitIntroDialog : PlayerEvent()
+    data class OnSubmitIntroSegment(
+        val segmentType: String,
+        val startSec: Double,
+        val endSec: Double
+    ) : PlayerEvent()
+    data class OnUpdateSubmitIntroDraft(val draft: SubmitIntroDraft) : PlayerEvent()
     data object OnPlayNextEpisode : PlayerEvent()
     data object OnDismissNextEpisodeCard : PlayerEvent()
     data object OnStillWatchingContinue : PlayerEvent()

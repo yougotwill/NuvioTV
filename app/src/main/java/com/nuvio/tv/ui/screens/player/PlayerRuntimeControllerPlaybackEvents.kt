@@ -762,6 +762,61 @@ internal fun PlayerRuntimeController.submitPlaybackIssueReport() {
     }
 }
 
+internal fun PlayerRuntimeController.submitIntroSegment(
+    segmentType: String,
+    startSec: Double,
+    endSec: Double
+) {
+    val state = _uiState.value
+    if (state.submitIntroStatus == SubmitIntroStatus.Sending) return
+    val context = state.submitIntroContext ?: return
+
+    val requestVersion = submitIntroRequestVersion.incrementAndGet()
+    _uiState.update { it.copy(submitIntroStatus = SubmitIntroStatus.Sending) }
+    scope.launch {
+        val submitted = skipIntroRepository.submitIntro(
+            imdbId = context.imdbId,
+            season = context.season,
+            episode = context.episode,
+            startSec = startSec,
+            endSec = endSec,
+            segmentType = segmentType
+        )
+        if (submitIntroRequestVersion.get() != requestVersion) return@launch
+        if (submitted) {
+            // Drop the cached intervals for this episode and re-fetch immediately, the
+            // same way the settings toggle does, so the new segment takes effect at once.
+            skipIntroRepository.invalidateImdbEpisode(context.imdbId, context.season, context.episode)
+            skipIntroFetchedKey = null
+            // Mobile closes the dialog on success and resets the draft; dismiss/cancel
+            // keeps it for the next open (mobile's onSubmitIntroSuccess).
+            _uiState.update { current ->
+                if (current.submitIntroStatus != SubmitIntroStatus.Sending) {
+                    current
+                } else {
+                    current.copy(
+                        showSubmitIntroDialog = false,
+                        submitIntroStatus = SubmitIntroStatus.Idle,
+                        submitIntroDraft = SubmitIntroDraft(),
+                        skipIntervalDismissed = if (skipIntroEnabled) false else current.skipIntervalDismissed
+                    )
+                }
+            }
+            fetchSkipIntervals(contentId, currentSeason, currentEpisode)
+        } else {
+            // No client-side length validation here: keep the draft open and surface a
+            // generic failure the user can retry from.
+            _uiState.update { current ->
+                if (current.submitIntroStatus != SubmitIntroStatus.Sending) {
+                    current
+                } else {
+                    current.copy(submitIntroStatus = SubmitIntroStatus.Failed)
+                }
+            }
+        }
+    }
+}
+
 private fun PlayerRuntimeController.buildPlaybackIssuePlaybackSettingsInput(): PlaybackIssuePlaybackSettingsInput {
     val settings = currentPlayerSettingsForReport
     val state = _uiState.value
@@ -1522,7 +1577,7 @@ fun PlayerRuntimeController.scheduleHideControls() {
         if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
             !_uiState.value.showSubtitleOverlay && !_uiState.value.showSubtitleStylePanel &&
             !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&
-            !_uiState.value.showDiscTitlesDialog &&
+            !_uiState.value.showDiscTitlesDialog && !_uiState.value.showSubmitIntroDialog &&
             !_uiState.value.showSubtitleDelayOverlay &&
             !_uiState.value.showSubtitleTimingDialog &&
             !_uiState.value.showEpisodesPanel && !_uiState.value.showSourcesPanel &&
@@ -1635,7 +1690,7 @@ internal fun PlayerRuntimeController.schedulePauseOverlay() {
         delay(pauseOverlayDelayMs)
         val s = _uiState.value
         val anyPanelOpen = s.showSubtitleOverlay || s.showSubtitleStylePanel ||
-            s.showSpeedDialog || s.showMoreDialog || s.showDiscTitlesDialog || s.showEpisodesPanel ||
+            s.showSpeedDialog || s.showMoreDialog || s.showDiscTitlesDialog || s.showSubmitIntroDialog || s.showEpisodesPanel ||
             s.showSourcesPanel || s.showChaptersPanel || s.showAudioOverlay || s.showStreamInfoOverlay ||
             s.showSubtitleTimingDialog || s.showSubtitleDelayOverlay || s.showPartyPanel
         if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !anyPanelOpen) {
@@ -2082,6 +2137,7 @@ fun PlayerRuntimeController.onEvent(
             _uiState.update {
                 it.copy(
                     showSpeedDialog = true,
+                    showSubmitIntroDialog = false,
                     showAudioOverlay = false,
                     showSubtitleOverlay = false,
                     showSubtitleStylePanel = false,
@@ -2091,6 +2147,36 @@ fun PlayerRuntimeController.onEvent(
                     showControls = true
                 )
             }
+        }
+        PlayerEvent.OnShowSubmitIntroDialog -> {
+            _uiState.update {
+                it.copy(
+                    showSubmitIntroDialog = true,
+                    submitIntroStatus = SubmitIntroStatus.Idle,
+                    showAudioOverlay = false,
+                    showSubtitleOverlay = false,
+                    showSubtitleStylePanel = false,
+                    showMoreDialog = false,
+                    showSubtitleTimingDialog = false,
+                    showSubtitleDelayOverlay = false,
+                    showSpeedDialog = false,
+                    showControls = true
+                )
+            }
+        }
+        PlayerEvent.OnDismissSubmitIntroDialog -> {
+            _uiState.update { it.copy(showSubmitIntroDialog = false) }
+            scheduleHideControls()
+        }
+        is PlayerEvent.OnSubmitIntroSegment -> {
+            submitIntroSegment(
+                segmentType = event.segmentType,
+                startSec = event.startSec,
+                endSec = event.endSec
+            )
+        }
+        is PlayerEvent.OnUpdateSubmitIntroDraft -> {
+            _uiState.update { it.copy(submitIntroDraft = event.draft) }
         }
         PlayerEvent.OnShowMoreDialog -> {
             _uiState.update {
@@ -2102,6 +2188,7 @@ fun PlayerRuntimeController.onEvent(
                     showSubtitleTimingDialog = false,
                     showSubtitleDelayOverlay = false,
                     showSpeedDialog = false,
+                    showSubmitIntroDialog = false,
                     showControls = true
                 )
             }
@@ -2175,6 +2262,7 @@ fun PlayerRuntimeController.onEvent(
                     showSubtitleTimingDialog = false,
                     showSpeedDialog = false,
                     showDiscTitlesDialog = false,
+                    showSubmitIntroDialog = false,
                     showSubtitleDelayOverlay = false,
                     showMoreDialog = false
                 )
@@ -2186,6 +2274,7 @@ fun PlayerRuntimeController.onEvent(
                 it.copy(
                     showDiscTitlesDialog = true,
                     showMoreDialog = false,
+                    showSubmitIntroDialog = false,
                     showControls = true
                 )
             }

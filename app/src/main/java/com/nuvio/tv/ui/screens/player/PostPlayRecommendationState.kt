@@ -88,6 +88,7 @@ internal fun PlayerUiState.blocksPostPlayRecommendation(): Boolean {
         showSubtitleTimingDialog ||
         showSpeedDialog ||
         showDiscTitlesDialog ||
+        showSubmitIntroDialog ||
         showMoreDialog
 }
 
