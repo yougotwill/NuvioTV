@@ -1592,6 +1592,19 @@
     <string name="animeskip_invalid_client_id">Invalid Client ID</string>
     <string name="action_clear">Clear</string>
 
+    <!-- IntroDB -->
+    <string name="introdb_title">IntroDB</string>
+    <string name="introdb_subtitle">Submit intro, recap, and outro timestamps to the community database.</string>
+    <string name="introdb_enable_title">Enable Intro Submission</string>
+    <string name="introdb_enable_subtitle">Show a button to submit intro/outro timestamps to the community database.</string>
+    <string name="introdb_api_key_title">IntroDB API Key</string>
+    <string name="introdb_api_key_subtitle">Enter your IntroDB API key to submit timestamps. Required for submission.</string>
+    <string name="introdb_dialog_title">IntroDB API Key</string>
+    <string name="introdb_dialog_subtitle">Submissions to IntroDB require an API key from introdb.app.</string>
+    <string name="introdb_dialog_placeholder">Enter API key</string>
+    <string name="introdb_invalid_api_key">Invalid API Key or connection failed</string>
+    <string name="introdb_not_set">Not set</string>
+
     <string name="tmdb_title">TMDB Enrichment</string>
     <string name="tmdb_subtitle">Choose which metadata fields should come from TMDB</string>
     <string name="tmdb_enable_title">Enable TMDB Enrichment</string>
@@ -2195,6 +2208,17 @@
     <string name="skip_ending">Skip Ending</string>
     <string name="skip_recap">Skip Recap</string>
     <string name="skip_generic">Skip</string>
+    <string name="cd_submit_intro">Submit intro</string>
+    <string name="submit_intro_title">Submit Timestamps</string>
+    <string name="submit_intro_segment_type_label">SEGMENT TYPE</string>
+    <string name="submit_intro_segment_intro">Intro</string>
+    <string name="submit_intro_segment_recap">Recap</string>
+    <string name="submit_intro_segment_outro">Outro</string>
+    <string name="submit_intro_start_time_label">START TIME (MM:SS)</string>
+    <string name="submit_intro_end_time_label">END TIME (MM:SS)</string>
+    <string name="submit_intro_capture_button">Capture</string>
+    <string name="submit_intro_button_submit">Submit</string>
+    <string name="submit_intro_failed">Submission failed. Check your IntroDB API key and connection.</string>
     <string name="display_mode_refresh">Refresh</string>
     <string name="display_mode_resolution">Resolution</string>
 
