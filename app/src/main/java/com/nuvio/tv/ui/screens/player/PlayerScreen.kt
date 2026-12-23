@@ -3169,9 +3169,13 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    // Padding after horizontalScroll is content padding inside the scroll:
+                    // the edge buttons' focus circles get room at the clip boundaries and
+                    // the row keeps a gap to the time display.
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(controlsScrollState),
+                        .horizontalScroll(controlsScrollState)
+                        .padding(horizontal = NuvioTheme.spacing.sm),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
