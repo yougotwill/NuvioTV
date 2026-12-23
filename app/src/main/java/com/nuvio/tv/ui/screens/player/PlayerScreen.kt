@@ -3169,14 +3169,17 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    // The end inset before horizontalScroll separates the viewport's right
-                    // clip from the time display, so a button straddling that edge in any
-                    // scroll state never crowds it. The padding after horizontalScroll is
-                    // content padding inside the scroll: the edge buttons' focus circles
-                    // get room at the clip boundaries.
+                    // Shifting the scroll viewport 8dp left puts the content's scroll-0
+                    // start exactly at the column edge — the Play button aligns with the
+                    // seek bar as before — while the left clip boundary moves into the
+                    // screen margin so its focus circle is not cut. The same shift keeps
+                    // the right clip 8dp clear of the time display in every scroll state.
+                    // The padding after horizontalScroll is content padding inside the
+                    // scroll: it positions the content and gives the end buttons' focus
+                    // circles room.
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = NuvioTheme.spacing.sm)
+                        .offset(x = -NuvioTheme.spacing.sm)
                         .horizontalScroll(controlsScrollState)
                         .padding(horizontal = NuvioTheme.spacing.sm),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
