@@ -3358,6 +3358,17 @@ private fun PlayerControlsOverlay(
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer
                             )
+                            if (uiState.submitIntroAvailable) {
+                                ControlButton(
+                                    icon = Icons.Rounded.Flag,
+                                    contentDescription = stringResource(R.string.cd_submit_intro),
+                                    onClick = { viewModel.onEvent(PlayerEvent.OnShowSubmitIntroDialog) },
+                                    focusRequester = submitIntroFocusRequester,
+                                    upFocusRequester = progressUpTarget,
+                                    onDownKey = onHideControls,
+                                    onFocused = onResetHideTimer
+                                )
+                            }
                             if (uiState.playbackIssueReportsEnabled) {
                                 ReportControlButton(
                                     reportId = uiState.playbackIssueReportId,
@@ -3365,17 +3376,6 @@ private fun PlayerControlsOverlay(
                                     onClick = onReportPlaybackIssue,
                                     enabled = uiState.playbackIssueReportStatus != PlaybackIssueReportStatus.Sending &&
                                         uiState.playbackIssueReportStatus != PlaybackIssueReportStatus.Sent,
-                                    upFocusRequester = progressUpTarget,
-                                    onDownKey = onHideControls,
-                                    onFocused = onResetHideTimer
-                                )
-                            }
-                            if (uiState.submitIntroAvailable) {
-                                ControlButton(
-                                    icon = Icons.Rounded.Flag,
-                                    contentDescription = stringResource(R.string.cd_submit_intro),
-                                    onClick = { viewModel.onEvent(PlayerEvent.OnShowSubmitIntroDialog) },
-                                    focusRequester = submitIntroFocusRequester,
                                     upFocusRequester = progressUpTarget,
                                     onDownKey = onHideControls,
                                     onFocused = onResetHideTimer
